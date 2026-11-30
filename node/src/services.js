@@ -195,4 +195,73 @@ class SubscriptionManager {
 }
 
 
-module.exports = { EtaInvoicing, ZidClient, WhatsAppNotifier, SubscriptionManager };
+class SallaClient {
+  constructor(config = {}, mock = false) { this.config = config; this.mock = mock; this.token = null; }
+  name() { return 'salla'; }
+  requireKeys() {
+    for (const k of ['client_id', 'client_secret']) {
+      if (!this.config[k]) throw new RoeiaPayError(`Salla: الإعداد '${k}' ناقص. ضعه في الإعدادات أو فعّل وضع Mock.`);
+    }
+  }
+  async login() {
+    if (this.mock) { this.token = 'mock_salla_token'; return this.token; }
+    this.requireKeys();
+    const res = await postJson('https://accounts.salla.sa/oauth2/token', { grant_type: 'client_credentials', client_id: this.config.client_id, client_secret: this.config.client_secret });
+    if (!res.access_token) throw new RoeiaPayError('Salla: فشل تسجيل الدخول — تحقق من client_id و client_secret');
+    this.token = res.access_token;
+    return this.token;
+  }
+  async auth() {
+    const token = this.token || (await this.login());
+    return { Authorization: 'Bearer ' + token, 'Accept-Language': 'ar' };
+  }
+  async getStore() {
+    if (this.mock) return { id: 1, name: 'متجر تجريبي', domain: 'demo.salla.sa', currency: 'SAR' };
+    return getJson('https://api.salla.dev/admin/v2/store/info', await this.auth());
+  }
+  async listProducts(page = 1) {
+    if (this.mock) return { products: [{ id: 1, name: 'منتج تجريبي 1', price: 99, currency: 'SAR' }, { id: 2, name: 'منتج تجريبي 2', price: 149, currency: 'SAR' }], page };
+    return getJson('https://api.salla.dev/admin/v2/products?page=' + page, await this.auth());
+  }
+  async createOrder(order) {
+    if (!order.items || !order.items.length || !order.customer) throw new RoeiaPayError('Salla: الطلب يحتاج customer و items');
+    if (this.mock) return { id: mockId('salla', JSON.stringify(order.items)), status: 'created', total: order.total || 0, currency: order.currency || 'SAR' };
+    return postJson('https://api.salla.dev/admin/v2/orders', { customer: order.customer, items: order.items, total: order.total || 0, currency: order.currency || 'SAR' }, await this.auth());
+  }
+  async markOrderPaid(orderId, payment) {
+    if (this.mock) return { order_id: orderId, status: 'paid', payment_id: (payment && payment.id) || '', gateway: (payment && payment.gateway) || '' };
+    return postJson('https://api.salla.dev/admin/v2/orders/' + encodeURIComponent(orderId) + '/pay', { payment_id: (payment && payment.id) || '', gateway: (payment && payment.gateway) || '', amount: (payment && payment.amount) || 0, currency: (payment && payment.currency) || 'SAR' }, await this.auth());
+  }
+}
+
+class InstallmentPlan {
+  static PROVIDERS = {
+    valu: { country: 'EG', months: [6, 12, 18, 24, 36], currency: 'EGP' },
+    contact: { country: 'EG', months: [6, 12, 18, 24], currency: 'EGP' },
+    souhoola: { country: 'EG', months: [6, 12, 18, 24], currency: 'EGP' },
+    tabby: { country: 'SA', months: [4], currency: 'SAR' },
+    tamara: { country: 'SA', months: [3, 4, 6], currency: 'SAR' },
+  };
+  static calculate(amount, months, provider = 'valu', annualRate = 0, downPayment = 0) {
+    provider = String(provider).toLowerCase();
+    const info = InstallmentPlan.PROVIDERS[provider];
+    if (!info) throw new RoeiaPayError(`تقسيط: شركة غير مدعومة: ${provider} — المدعوم: ${Object.keys(InstallmentPlan.PROVIDERS).join(', ')}`);
+    if (!(amount > 0)) throw new RoeiaPayError('مبلغ التقسيط يجب أن يكون أكبر من صفر');
+    if (!info.months.includes(months)) throw new RoeiaPayError(`تقسيط: ${provider} لا يدعم ${months} شهراً — المدعوم: ${info.months.join(', ')}`);
+    if (downPayment < 0 || downPayment >= amount) throw new RoeiaPayError('الدفعة الأولى يجب أن تكون بين صفر والمبلغ الكامل');
+    const financed = amount - downPayment;
+    const interest = financed * (annualRate / 100) * (months / 12);
+    const total = Math.round((financed + interest) * 100) / 100;
+    return {
+      provider, amount, down_payment: downPayment, months, annual_rate: annualRate,
+      monthly_amount: Math.round((total / months) * 100) / 100, total_amount: total + downPayment,
+      total_interest: Math.round(interest * 100) / 100, currency: info.currency,
+    };
+  }
+  static plansFor(amount, provider = 'valu', annualRate = 0) {
+    return (InstallmentPlan.PROVIDERS[String(provider).toLowerCase()]?.months || []).map((m) => InstallmentPlan.calculate(amount, m, provider, annualRate));
+  }
+}
+
+
+module.exports = { EtaInvoicing, ZidClient, SallaClient, WhatsAppNotifier, SubscriptionManager, InstallmentPlan };

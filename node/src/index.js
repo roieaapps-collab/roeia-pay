@@ -309,6 +309,108 @@ class PaytabsGateway {
 }
 
 
+class StripeGateway {
+  constructor(config, mock) { this.config = config || {}; this.mock = mock; }
+  name() { return 'stripe'; }
+  requireKeys() { if (!this.config.secret_key) throw new RoeiaPayError("Stripe: الإعداد 'secret_key' ناقص. ضعه في الإعدادات أو فعّل وضع Mock."); }
+  auth() { return { Authorization: 'Basic ' + Buffer.from(String(this.config.secret_key) + ':').toString('base64') }; }
+  async createPayment(data) {
+    if (this.mock) return makePayment({ id: mockId('stripe', data.order_id), gateway: 'stripe', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: 'https://checkout.stripe.com/c/pay/mock-checkout?order=' + encodeURIComponent(data.order_id), orderId: data.order_id });
+    this.requireKeys();
+    const res = await postForm('https://api.stripe.com/v1/checkout/sessions', {
+      mode: 'payment', 'line_items[0][price_data][currency]': String(data.currency).toLowerCase(),
+      'line_items[0][price_data][product_data][name]': data.description || 'Order ' + data.order_id,
+      'line_items[0][price_data][unit_amount]': Math.round(data.amount * 100), 'line_items[0][quantity]': 1,
+      success_url: data.return_url || '', cancel_url: data.return_url || '', 'metadata[order_id]': data.order_id,
+    }, this.auth());
+    if (!res.id) throw new RoeiaPayError('Stripe: لم يرجع رقم الجلسة');
+    return makePayment({ id: 'stripe_' + res.id, gateway: 'stripe', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: res.url || null, orderId: data.order_id, raw: res });
+  }
+  async verifyPayment(paymentId) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'stripe', amount: 0, currency: 'USD', status: 'paid' });
+    this.requireKeys();
+    const res = await getJson('https://api.stripe.com/v1/checkout/sessions/' + encodeURIComponent(paymentId.replace('stripe_', '')), this.auth());
+    return makePayment({ id: paymentId, gateway: 'stripe', amount: Number((res.amount_total || 0) / 100), currency: String(res.currency || 'USD').toUpperCase(), status: res.payment_status === 'paid' ? 'paid' : 'pending', raw: res });
+  }
+  async refund(paymentId, amount) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'stripe', amount: amount || 0, currency: 'USD', status: 'refunded' });
+    this.requireKeys();
+    const session = await getJson('https://api.stripe.com/v1/checkout/sessions/' + encodeURIComponent(paymentId.replace('stripe_', '')), this.auth());
+    if (!session.payment_intent) throw new RoeiaPayError('Stripe: لا يوجد payment_intent للاسترداد');
+    const body = { payment_intent: session.payment_intent };
+    if (amount != null) body.amount = Math.round(amount * 100);
+    const res = await postForm('https://api.stripe.com/v1/refunds', body, this.auth());
+    return makePayment({ id: paymentId, gateway: 'stripe', amount: amount || 0, currency: 'USD', status: res.status === 'succeeded' ? 'refunded' : 'pending', raw: res });
+  }
+  verifyWebhook(payload, signature) { return Boolean(payload && payload.type && payload.data && payload.data.object && payload.data.object.id && signature); }
+}
+
+class MyfatoorahGateway {
+  constructor(config, mock, mode) { this.config = config || {}; this.mock = mock; this.mode = mode || 'sandbox'; }
+  name() { return 'myfatoorah'; }
+  base() { return this.mode === 'live' ? 'https://api.myfatoorah.com' : 'https://apitest.myfatoorah.com'; }
+  requireKeys() { if (!this.config.api_key) throw new RoeiaPayError("MyFatoorah: الإعداد 'api_key' ناقص. ضعه في الإعدادات أو فعّل وضع Mock."); }
+  auth() { return { Authorization: 'Bearer ' + this.config.api_key }; }
+  async createPayment(data) {
+    if (this.mock) return makePayment({ id: mockId('myfatoorah', data.order_id), gateway: 'myfatoorah', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: 'https://apitest.myfatoorah.com/mock-checkout?order=' + encodeURIComponent(data.order_id), orderId: data.order_id });
+    this.requireKeys();
+    const res = await postJson(this.base() + '/v2/ExecutePayment', {
+      PaymentMethodId: data.payment_method_id || 2, CustomerName: (data.customer && data.customer.name) || 'Customer', DisplayCurrencyIso: data.currency,
+      MobileCountryCode: (data.customer && data.customer.country_code) || '965', CustomerMobile: (data.customer && data.customer.phone) || '50000000',
+      CustomerEmail: (data.customer && data.customer.email) || 'customer@example.com', InvoiceValue: data.amount,
+      CallBackUrl: data.callback_url || data.return_url || '', ErrorUrl: data.return_url || '', Language: 'ar', CustomerReference: data.order_id,
+    }, this.auth());
+    const invoiceId = String((res.Data && res.Data.InvoiceId) || '');
+    if (!invoiceId) throw new RoeiaPayError('MyFatoorah: لم يرجع رقم الفاتورة');
+    return makePayment({ id: 'myfatoorah_' + invoiceId, gateway: 'myfatoorah', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: (res.Data && res.Data.PaymentURL) || null, orderId: data.order_id, raw: res });
+  }
+  async verifyPayment(paymentId) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'myfatoorah', amount: 0, currency: 'KWD', status: 'paid' });
+    this.requireKeys();
+    const res = await postJson(this.base() + '/v2/GetPaymentStatus', { Key: paymentId.replace('myfatoorah_', ''), KeyType: 'InvoiceId' }, this.auth());
+    const status = String((res.Data && res.Data.InvoiceStatus) || '');
+    return makePayment({ id: paymentId, gateway: 'myfatoorah', amount: Number((res.Data && res.Data.InvoiceValue) || 0), currency: String((res.Data && res.Data.InvoiceDisplayCurrency) || 'KWD'), status: status === 'Paid' ? 'paid' : status === 'Failed' ? 'failed' : 'pending', raw: res });
+  }
+  async refund(paymentId, amount) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'myfatoorah', amount: amount || 0, currency: 'KWD', status: 'refunded' });
+    this.requireKeys();
+    const res = await postJson(this.base() + '/v2/MakeRefund', { Key: paymentId.replace('myfatoorah_', ''), KeyType: 'InvoiceId', RefundAmount: amount || 0, Comment: 'Refund via Roeia Pay' }, this.auth());
+    return makePayment({ id: paymentId, gateway: 'myfatoorah', amount: amount || 0, currency: 'KWD', status: (res.Data && res.Data.RefundId) ? 'refunded' : 'pending', raw: res });
+  }
+  verifyWebhook(payload) { return Boolean(payload && payload.Data && payload.Data.InvoiceId && payload.Data.InvoiceStatus); }
+}
+
+class CheckoutGateway {
+  constructor(config, mock, mode) { this.config = config || {}; this.mock = mock; this.mode = mode || 'sandbox'; }
+  name() { return 'checkout'; }
+  base() { return this.mode === 'live' ? 'https://api.checkout.com' : 'https://api.sandbox.checkout.com'; }
+  requireKeys() { if (!this.config.secret_key) throw new RoeiaPayError("Checkout.com: الإعداد 'secret_key' ناقص. ضعه في الإعدادات أو فعّل وضع Mock."); }
+  auth() { return { Authorization: 'Bearer ' + this.config.secret_key }; }
+  async createPayment(data) {
+    if (this.mock) return makePayment({ id: mockId('checkout', data.order_id), gateway: 'checkout', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: 'https://api.sandbox.checkout.com/mock-checkout?order=' + encodeURIComponent(data.order_id), orderId: data.order_id });
+    this.requireKeys();
+    const source = data.card_token ? { type: 'token', token: data.card_token } : { type: 'card', number: (data.card && data.card.number) || '', expiry_month: (data.card && data.card.expiry_month) || 0, expiry_year: (data.card && data.card.expiry_year) || 0, cvv: (data.card && data.card.cvv) || '' };
+    const res = await postJson(this.base() + '/payments', { source, amount: Math.round(data.amount * 100), currency: data.currency, reference: data.order_id, success_url: data.return_url || '', failure_url: data.return_url || '', capture: true }, this.auth());
+    if (!res.id) throw new RoeiaPayError('Checkout.com: لم يرجع رقم الدفعة');
+    return makePayment({ id: 'checkout_' + res.id, gateway: 'checkout', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: (res._links && res._links.redirect && res._links.redirect.href) || null, orderId: data.order_id, raw: res });
+  }
+  async verifyPayment(paymentId) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'checkout', amount: 0, currency: 'USD', status: 'paid' });
+    this.requireKeys();
+    const res = await getJson(this.base() + '/payments/' + encodeURIComponent(paymentId.replace('checkout_', '')), this.auth());
+    return makePayment({ id: paymentId, gateway: 'checkout', amount: Number((res.amount || 0) / 100), currency: String(res.currency || 'USD'), status: res.approved ? 'paid' : 'pending', raw: res });
+  }
+  async refund(paymentId, amount) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'checkout', amount: amount || 0, currency: 'USD', status: 'refunded' });
+    this.requireKeys();
+    const id = paymentId.replace('checkout_', '');
+    const res = await postJson(this.base() + '/payments/' + encodeURIComponent(id) + '/refunds', { amount: Math.round((amount || 0) * 100), reference: 'refund-' + id }, this.auth());
+    return makePayment({ id: paymentId, gateway: 'checkout', amount: amount || 0, currency: 'USD', status: res.action_id ? 'refunded' : 'pending', raw: res });
+  }
+  verifyWebhook(payload, signature) { return Boolean(payload && payload.type && payload.data && payload.data.id && signature); }
+}
+
+
 async function postJson(url, data, headers = {}) {
   const res = await fetch(url, {
     method: 'POST',
@@ -318,6 +420,12 @@ async function postJson(url, data, headers = {}) {
   });
   const decoded = await res.json().catch(() => ({}));
   if (!res.ok) throw new RoeiaPayError(String(decoded.message || decoded.error || `خطأ من بوابة الدفع (HTTP ${res.status})`));
+  return decoded;
+}
+async function postForm(url, data, headers = {}) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', ...headers }, body: new URLSearchParams(data), signal: AbortSignal.timeout(15000) });
+  const decoded = await res.json().catch(() => ({}));
+  if (!res.ok) throw new RoeiaPayError(String((decoded.error && decoded.error.message) || decoded.message || decoded.error || `خطأ (HTTP ${res.status})`));
   return decoded;
 }
 async function getJson(url, headers = {}) {
@@ -345,7 +453,10 @@ class RoeiaPay {
     else if (gw === 'hyperpay') this.gateway = new HyperpayGateway(cfg, this._mock, this._mode);
     else if (gw === 'tap') this.gateway = new TapGateway(cfg, this._mock);
     else if (gw === 'paytabs') this.gateway = new PaytabsGateway(cfg, this._mock);
-    else throw new RoeiaPayError(`بوابة غير مدعومة: ${gw} — المدعوم: paymob, fawry, moyasar, hyperpay, tap, paytabs`);
+    else if (gw === 'stripe') this.gateway = new StripeGateway(cfg, this._mock);
+    else if (gw === 'myfatoorah') this.gateway = new MyfatoorahGateway(cfg, this._mock, this._mode);
+    else if (gw === 'checkout') this.gateway = new CheckoutGateway(cfg, this._mock, this._mode);
+    else throw new RoeiaPayError(`بوابة غير مدعومة: ${gw} — المدعوم: paymob, fawry, moyasar, hyperpay, tap, paytabs, stripe, myfatoorah, checkout`);
     return this;
   }
   useGateway(name) { return this.setGateway(name); }
@@ -355,7 +466,7 @@ class RoeiaPay {
   async create(amount, currency, options = {}) {
     if (!(amount > 0)) throw new RoeiaPayError('المبلغ يجب أن يكون أكبر من صفر');
     const cur = String(currency).toUpperCase();
-    if (!['EGP', 'SAR', 'USD'].includes(cur)) throw new RoeiaPayError(`عملة غير مدعومة: ${cur} — المدعوم: EGP, SAR, USD`);
+    if (!['EGP', 'SAR', 'USD', 'KWD', 'AED', 'QAR', 'BHD'].includes(cur)) throw new RoeiaPayError(`عملة غير مدعومة: ${cur} — المدعوم: EGP, SAR, USD, KWD, AED, QAR, BHD`);
     return this.gateway.createPayment({
       amount, currency: cur,
       order_id: options.order_id || ('ORD-' + new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14)),
@@ -377,4 +488,4 @@ class RoeiaPay {
   verifyWebhook(payload, signature) { return this.gateway.verifyWebhook(payload, signature); }
 }
 
-module.exports = { RoeiaPay, RoeiaPayError, PaymobGateway, FawryGateway, MoyasarGateway, HyperpayGateway, TapGateway, PaytabsGateway };
+module.exports = { RoeiaPay, RoeiaPayError, PaymobGateway, FawryGateway, MoyasarGateway, HyperpayGateway, TapGateway, PaytabsGateway, StripeGateway, MyfatoorahGateway, CheckoutGateway };

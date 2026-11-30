@@ -7,14 +7,17 @@ use RoeiaPay\Gateways\FawryGateway;
 use RoeiaPay\Gateways\HyperpayGateway;
 use RoeiaPay\Gateways\MoyasarGateway;
 use RoeiaPay\Gateways\PaymobGateway;
+use RoeiaPay\Gateways\CheckoutGateway;
+use RoeiaPay\Gateways\MyfatoorahGateway;
 use RoeiaPay\Gateways\PaytabsGateway;
+use RoeiaPay\Gateways\StripeGateway;
 use RoeiaPay\Gateways\TapGateway;
 
 /**
  * رؤية باي — واجهة دفع موحدة.
  *
  * $pay = new RoeiaPay([
- *   'gateway' => 'paymob',          // paymob | fawry | moyasar | hyperpay | tap | paytabs
+ *   'gateway' => 'paymob',          // paymob | fawry | moyasar | hyperpay | tap | paytabs | stripe | myfatoorah | checkout
  *   'mode'    => 'sandbox',         // sandbox | live
  *   'mock'    => true,              // true = محاكاة من غير مفاتيح حقيقية
  *   'paymob'  => ['api_key' => '...', 'integration_id' => 123, 'iframe_id' => 456],
@@ -52,7 +55,10 @@ class RoeiaPay
             'hyperpay' => new HyperpayGateway($gatewayConfig, $this->mock, $this->mode),
             'tap' => new TapGateway($gatewayConfig, $this->mock),
             'paytabs' => new PaytabsGateway($gatewayConfig, $this->mock),
-            default => throw new RoeiaPayException("بوابة غير مدعومة: $gatewayName — المدعوم: paymob, fawry, moyasar, hyperpay, tap, paytabs"),
+            'stripe' => new StripeGateway($gatewayConfig, $this->mock),
+            'myfatoorah' => new MyfatoorahGateway($gatewayConfig, $this->mock, $this->mode),
+            'checkout' => new CheckoutGateway($gatewayConfig, $this->mock, $this->mode),
+            default => throw new RoeiaPayException("بوابة غير مدعومة: $gatewayName — المدعوم: paymob, fawry, moyasar, hyperpay, tap, paytabs, stripe, myfatoorah, checkout"),
         };
     }
 
@@ -78,6 +84,9 @@ class RoeiaPay
             'hyperpay' => new HyperpayGateway($gatewayConfig, $this->mock, $this->mode),
             'tap' => new TapGateway($gatewayConfig, $this->mock),
             'paytabs' => new PaytabsGateway($gatewayConfig, $this->mock),
+            'stripe' => new StripeGateway($gatewayConfig, $this->mock),
+            'myfatoorah' => new MyfatoorahGateway($gatewayConfig, $this->mock, $this->mode),
+            'checkout' => new CheckoutGateway($gatewayConfig, $this->mock, $this->mode),
             default => throw new RoeiaPayException("بوابة غير مدعومة: $name"),
         };
         return $this;
@@ -85,7 +94,7 @@ class RoeiaPay
 
     /**
      * @param float $amount المبلغ (مثال: 250.00)
-     * @param string $currency EGP | SAR | USD
+     * @param string $currency EGP | SAR | USD | KWD | AED | QAR | BHD
      * @param array $options order_id, description, customer[name,email,phone], return_url, callback_url
      */
     public function create(float $amount, string $currency, array $options = []): Payment
@@ -94,8 +103,8 @@ class RoeiaPay
             throw new RoeiaPayException('المبلغ يجب أن يكون أكبر من صفر');
         }
         $currency = strtoupper($currency);
-        if (!in_array($currency, ['EGP', 'SAR', 'USD'], true)) {
-            throw new RoeiaPayException("عملة غير مدعومة: $currency — المدعوم: EGP, SAR, USD");
+        if (!in_array($currency, ['EGP', 'SAR', 'USD', 'KWD', 'AED', 'QAR', 'BHD'], true)) {
+            throw new RoeiaPayException("عملة غير مدعومة: $currency — المدعوم: EGP, SAR, USD, KWD, AED, QAR, BHD");
         }
         $data = [
             'amount' => $amount,
