@@ -4,15 +4,16 @@
 
 **واجهة دفع موحدة بالعربي. سطر واحد يبدّل البوابة، من غير ما تعيد كتابة الكود.**
 
-[![Version](https://img.shields.io/badge/version-1.0.0-green)](https://github.com/roieaapps-collab/roeia-pay/releases)
+[![Version](https://img.shields.io/badge/version-1.1.0-green)](https://github.com/roieaapps-collab/roeia-pay/releases)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4)](https://www.php.net/)
 [![Node](https://img.shields.io/badge/Node.js-18%2B-339933)](https://nodejs.org/)
-[![Tests](https://img.shields.io/badge/tests-16%2F16%20PHP%20•%2016%2F16%20Node-brightgreen)](#الاختبارات)
+[![Tests](https://img.shields.io/badge/tests-25%2F25%20PHP%20•%2025%2F25%20Node-brightgreen)](#الاختبارات)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-> **Paymob • Fawry • Moyasar** — بواجهة واحدة، وتوثيق عربي كامل، وأمثلة جاهزة.
+> **Paymob • Fawry • Moyasar • HyperPay • Tap • PayTabs** — بواجهة واحدة، وتوثيق عربي كامل، وأمثلة جاهزة.
 
 </div>
+
 ---
 
 ## لماذا رؤية باي؟
@@ -67,6 +68,7 @@ npm install roeia-pay
 ```
 
 > بدون Composer/npm؟ انسخ مجلد `php/src` أو `node/src` في مشروعك — لا مكتبات خارجية مطلوبة.
+
 ## الواجهة الموحدة
 
 نفس الدوال في PHP و Node بالضبط:
@@ -115,9 +117,10 @@ $pay = new RoeiaPay([
 ## الاختبارات
 
 ```bash
-php php/tests/run-tests.php   # 16/16 ناجحة
-node node/tests/test.js       # 16/16 ناجحة
+php php/tests/run-tests.php   # 25/25 ناجحة
+node node/tests/test.js       # 25/25 ناجحة
 ```
+
 ## الملفات
 
 ```
@@ -148,7 +151,10 @@ roeia-pay/
     ├── errors.md
     ├── paymob.md
     ├── fawry.md
-    └── moyasar.md
+    ├── moyasar.md
+    ├── hyperpay.md
+    ├── tap.md
+    └── paytabs.md
 ```
 
 ## ملاحظات مهمة
@@ -158,9 +164,15 @@ roeia-pay/
 - Moyasar: المبلغ يُرسل بالهللة (SAR × 100) — المكتبة تحوّل تلقائياً.
 - Fawry: التوقيع SHA256 — المكتبة تحسبه تلقائياً.
 
+## ما الجديد في v1.1.0
+
+- بوابات جديدة: **HyperPay** و **Tap** و **PayTabs** — نفس الواجهة الموحدة.
+- **Apple Pay / STC Pay / mada** عبر Moyasar و HyperPay (`payment_method`).
+- الاختبارات: 25/25 في PHP و 25/25 في Node.
+
 ## خارطة الطريق
 
-- **v1.1:** HyperPay • الفاتورة الإلكترونية المصرية • Zid • واتساب • Apple Pay / STC Pay
+- **v1.2:** الفاتورة الإلكترونية المصرية • Zid • واتساب
 - **v1.2:** أداة تحويل Figma لكود RTL (مشروع شقيق ضمن Roeia Dev Tools)
 
 ## المساهمة

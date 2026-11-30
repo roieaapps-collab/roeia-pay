@@ -158,11 +158,13 @@ class MoyasarGateway {
       return makePayment({ id: mockId('moyasar', data.order_id), gateway: 'moyasar', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: 'https://api.moyasar.com/v1/payments/mock-checkout?order=' + encodeURIComponent(data.order_id), orderId: data.order_id });
     }
     this.requireKeys();
+    const method = String(data.payment_method || 'creditcard').toLowerCase();
+    const sourceType = method === 'applepay' || method === 'apple_pay' ? 'applepay' : method === 'stcpay' || method === 'stc_pay' ? 'stcpay' : method === 'mada' ? 'mada' : 'creditcard';
     const res = await postJson('https://api.moyasar.com/v1/payments', {
       amount: Math.round(data.amount * 100), currency: data.currency,
       description: data.description || 'Order ' + data.order_id,
       callback_url: data.callback_url || data.return_url || '',
-      source: { type: 'creditcard', name: (data.customer && data.customer.name) || 'Customer' },
+      source: { type: sourceType, name: (data.customer && data.customer.name) || 'Customer' },
       metadata: { order_id: data.order_id },
     }, { Authorization: this.authHeader() });
     return makePayment({ id: 'moyasar_' + String(res.id || ''), gateway: 'moyasar', amount: data.amount, currency: data.currency, status: this.mapStatus(res.status || 'initiated'), redirectUrl: (res.source && res.source.url) || null, orderId: data.order_id, raw: res });
@@ -186,6 +188,126 @@ class MoyasarGateway {
     return Boolean(payload && payload.type && payload.id && signature);
   }
 }
+
+class HyperpayGateway {
+  constructor(config, mock, mode) { this.config = config || {}; this.mock = mock; this.mode = mode || 'sandbox'; }
+  name() { return 'hyperpay'; }
+  base() { return this.mode === 'live' ? 'https://eu-prod.oppwa.com' : 'https://eu-test.oppwa.com'; }
+  requireKeys() {
+    for (const k of ['entity_id', 'access_token']) {
+      if (!this.config[k]) throw new RoeiaPayError(`HyperPay: الإعداد '${k}' ناقص. ضعه في الإعدادات أو فعّل وضع Mock.`);
+    }
+  }
+  auth() { return { Authorization: 'Bearer ' + this.config.access_token }; }
+  async createPayment(data) {
+    if (this.mock) {
+      return makePayment({ id: mockId('hyperpay', data.order_id), gateway: 'hyperpay', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: this.base() + '/v1/paymentWidgets.js?checkoutId=mock_checkout&brand=' + encodeURIComponent(String(data.payment_method || 'card')), orderId: data.order_id });
+    }
+    this.requireKeys();
+    const b = String(data.payment_method || 'VISA').toUpperCase();
+    const brand = b === 'APPLEPAY' || b === 'APPLE_PAY' ? 'APPLEPAY' : b === 'MADA' ? 'MADA' : b === 'STCPAY' ? 'STCPAY' : 'VISA';
+    const res = await postJson(this.base() + '/v1/checkouts', {
+      entityId: this.config.entity_id, amount: Number(data.amount).toFixed(2), currency: data.currency, paymentType: 'DB',
+      merchantTransactionId: data.order_id, 'customer.email': (data.customer && data.customer.email) || 'customer@example.com',
+      'billing.street1': 'NA', 'billing.city': 'Riyadh', 'billing.state': 'Riyadh', 'billing.country': data.currency === 'SAR' ? 'SA' : 'EG', 'billing.postcode': '11564', paymentBrand: brand,
+    }, this.auth());
+    if (!res.id) throw new RoeiaPayError('HyperPay: لم يرجع رقم الـ Checkout');
+    return makePayment({ id: 'hyperpay_' + res.id, gateway: 'hyperpay', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: this.base() + '/v1/paymentWidgets.js?checkoutId=' + res.id, orderId: data.order_id, raw: res });
+  }
+  async verifyPayment(paymentId) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'hyperpay', amount: 0, currency: 'SAR', status: 'paid' });
+    this.requireKeys();
+    const id = paymentId.replace('hyperpay_', '');
+    const res = await getJson(this.base() + '/v1/checkouts/' + encodeURIComponent(id) + '/payment?entityId=' + encodeURIComponent(String(this.config.entity_id)), this.auth());
+    const code = String((res.result && res.result.code) || '');
+    const ok = code.startsWith('000.100') || code.startsWith('000.000');
+    return makePayment({ id: paymentId, gateway: 'hyperpay', amount: Number(res.amount || 0), currency: String(res.currency || 'SAR'), status: ok ? 'paid' : 'pending', raw: res });
+  }
+  async refund(paymentId, amount) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'hyperpay', amount: amount || 0, currency: 'SAR', status: 'refunded' });
+    this.requireKeys();
+    const id = paymentId.replace('hyperpay_', '');
+    const res = await postJson(this.base() + '/v1/payments/' + encodeURIComponent(id), { entityId: this.config.entity_id, amount: Number(amount || 0).toFixed(2), currency: 'SAR', paymentType: 'RF' }, this.auth());
+    const code = String((res.result && res.result.code) || '');
+    const ok = code.startsWith('000.100') || code.startsWith('000.000');
+    return makePayment({ id: paymentId, gateway: 'hyperpay', amount: amount || 0, currency: 'SAR', status: ok ? 'refunded' : 'pending', raw: res });
+  }
+  verifyWebhook(payload, signature) { return Boolean(payload && payload.id && signature); }
+}
+
+class TapGateway {
+  constructor(config, mock) { this.config = config || {}; this.mock = mock; }
+  name() { return 'tap'; }
+  requireKeys() { if (!this.config.secret_key) throw new RoeiaPayError("Tap: الإعداد 'secret_key' ناقص. ضعه في الإعدادات أو فعّل وضع Mock."); }
+  auth() { return { Authorization: 'Bearer ' + this.config.secret_key }; }
+  async createPayment(data) {
+    if (this.mock) return makePayment({ id: mockId('tap', data.order_id), gateway: 'tap', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: 'https://api.tap.company/v2/charges/mock-checkout?order=' + encodeURIComponent(data.order_id), orderId: data.order_id });
+    this.requireKeys();
+    const res = await postJson('https://api.tap.company/v2/charges', {
+      amount: data.amount, currency: data.currency, threeDSecure: true, save_card: false,
+      description: data.description || 'Order ' + data.order_id, statement_descriptor: 'ROEIA', metadata: { order_id: data.order_id },
+      reference: { transaction: data.order_id, order: data.order_id },
+      receipt: { email: Boolean(data.customer && data.customer.email), sms: true },
+      customer: { first_name: (data.customer && data.customer.name) || 'Customer', email: (data.customer && data.customer.email) || 'customer@example.com', phone: { country_code: '966', number: (data.customer && data.customer.phone) || '500000000' } },
+      source: { id: 'src_all' }, post: { url: data.callback_url || data.return_url || '' }, redirect: { url: data.return_url || '' },
+    }, this.auth());
+    if (!res.id) throw new RoeiaPayError('Tap: لم يرجع رقم العملية');
+    return makePayment({ id: 'tap_' + res.id, gateway: 'tap', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: (res.transaction && res.transaction.url) || null, orderId: data.order_id, raw: res });
+  }
+  async verifyPayment(paymentId) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'tap', amount: 0, currency: 'SAR', status: 'paid' });
+    this.requireKeys();
+    const res = await getJson('https://api.tap.company/v2/charges/' + encodeURIComponent(paymentId.replace('tap_', '')), this.auth());
+    const status = String(res.status || '').toUpperCase();
+    return makePayment({ id: paymentId, gateway: 'tap', amount: Number(res.amount || 0), currency: String(res.currency || 'SAR'), status: status === 'CAPTURED' ? 'paid' : status === 'FAILED' ? 'failed' : 'pending', raw: res });
+  }
+  async refund(paymentId, amount) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'tap', amount: amount || 0, currency: 'SAR', status: 'refunded' });
+    this.requireKeys();
+    const res = await postJson('https://api.tap.company/v2/refunds', { charge_id: paymentId.replace('tap_', ''), amount: amount || 0, currency: 'SAR', reason: 'Customer request' }, this.auth());
+    return makePayment({ id: paymentId, gateway: 'tap', amount: amount || 0, currency: 'SAR', status: res.id ? 'refunded' : 'pending', raw: res });
+  }
+  verifyWebhook(payload) { return Boolean(payload && payload.id && payload.status); }
+}
+
+class PaytabsGateway {
+  constructor(config, mock) { this.config = config || {}; this.mock = mock; }
+  name() { return 'paytabs'; }
+  requireKeys() {
+    for (const k of ['profile_id', 'server_key']) {
+      if (!this.config[k]) throw new RoeiaPayError(`PayTabs: الإعداد '${k}' ناقص. ضعه في الإعدادات أو فعّل وضع Mock.`);
+    }
+  }
+  auth() { return { Authorization: String(this.config.server_key) }; }
+  async createPayment(data) {
+    if (this.mock) return makePayment({ id: mockId('paytabs', data.order_id), gateway: 'paytabs', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: 'https://secure.paytabs.com/payment/mock-checkout?order=' + encodeURIComponent(data.order_id), orderId: data.order_id });
+    this.requireKeys();
+    const res = await postJson('https://secure.paytabs.com/payment/request', {
+      profile_id: Number(this.config.profile_id), tran_type: 'sale', tran_class: 'ecom', cart_id: data.order_id, cart_currency: data.currency, cart_amount: data.amount,
+      cart_description: data.description || 'Order ' + data.order_id, paypage_lang: 'ar',
+      customer_details: { name: (data.customer && data.customer.name) || 'Customer', email: (data.customer && data.customer.email) || 'customer@example.com', phone: (data.customer && data.customer.phone) || '', street1: 'NA', city: 'Riyadh', state: 'Riyadh', country: data.currency === 'SAR' ? 'SA' : 'EG', zip: '11564' },
+      return: data.return_url || '', callback: data.callback_url || '',
+    }, this.auth());
+    if (!res.tran_ref) throw new RoeiaPayError('PayTabs: لم يرجع رقم العملية');
+    return makePayment({ id: 'paytabs_' + res.tran_ref, gateway: 'paytabs', amount: data.amount, currency: data.currency, status: 'pending', redirectUrl: res.redirect_url || res.payment_url || null, orderId: data.order_id, raw: res });
+  }
+  async verifyPayment(paymentId) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'paytabs', amount: 0, currency: 'SAR', status: 'paid' });
+    this.requireKeys();
+    const res = await postJson('https://secure.paytabs.com/payment/query', { profile_id: Number(this.config.profile_id), tran_ref: paymentId.replace('paytabs_', '') }, this.auth());
+    const status = String((res.payment_result && res.payment_result.response_status) || '').toUpperCase();
+    return makePayment({ id: paymentId, gateway: 'paytabs', amount: Number(res.cart_amount || 0), currency: String(res.cart_currency || 'SAR'), status: status === 'A' ? 'paid' : status === 'D' ? 'failed' : 'pending', raw: res });
+  }
+  async refund(paymentId, amount) {
+    if (this.mock) return makePayment({ id: paymentId, gateway: 'paytabs', amount: amount || 0, currency: 'SAR', status: 'refunded' });
+    this.requireKeys();
+    const ref = paymentId.replace('paytabs_', '');
+    const res = await postJson('https://secure.paytabs.com/payment/request', { profile_id: Number(this.config.profile_id), tran_type: 'refund', tran_class: 'ecom', cart_id: ref, cart_currency: 'SAR', cart_amount: amount || 0, cart_description: 'Refund ' + ref, tran_ref: ref }, this.auth());
+    return makePayment({ id: paymentId, gateway: 'paytabs', amount: amount || 0, currency: 'SAR', status: res.tran_ref ? 'refunded' : 'pending', raw: res });
+  }
+  verifyWebhook(payload) { return Boolean(payload && payload.tran_ref && payload.payment_result); }
+}
+
 
 async function postJson(url, data, headers = {}) {
   const res = await fetch(url, {
@@ -220,7 +342,10 @@ class RoeiaPay {
     if (gw === 'paymob') this.gateway = new PaymobGateway(cfg, this._mock);
     else if (gw === 'fawry') this.gateway = new FawryGateway(cfg, this._mock);
     else if (gw === 'moyasar') this.gateway = new MoyasarGateway(cfg, this._mock);
-    else throw new RoeiaPayError(`بوابة غير مدعومة: ${gw} — المدعوم: paymob, fawry, moyasar`);
+    else if (gw === 'hyperpay') this.gateway = new HyperpayGateway(cfg, this._mock, this._mode);
+    else if (gw === 'tap') this.gateway = new TapGateway(cfg, this._mock);
+    else if (gw === 'paytabs') this.gateway = new PaytabsGateway(cfg, this._mock);
+    else throw new RoeiaPayError(`بوابة غير مدعومة: ${gw} — المدعوم: paymob, fawry, moyasar, hyperpay, tap, paytabs`);
     return this;
   }
   useGateway(name) { return this.setGateway(name); }
@@ -252,4 +377,4 @@ class RoeiaPay {
   verifyWebhook(payload, signature) { return this.gateway.verifyWebhook(payload, signature); }
 }
 
-module.exports = { RoeiaPay, RoeiaPayError, PaymobGateway, FawryGateway, MoyasarGateway };
+module.exports = { RoeiaPay, RoeiaPayError, PaymobGateway, FawryGateway, MoyasarGateway, HyperpayGateway, TapGateway, PaytabsGateway };

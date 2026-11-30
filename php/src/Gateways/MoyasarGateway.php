@@ -52,13 +52,21 @@ class MoyasarGateway implements GatewayInterface
             );
         }
         $this->requireKeys();
+        // Apple Pay / STC Pay / mada عبر Moyasar: payment_method = 'applepay' | 'stcpay' | 'mada'
+        $method = strtolower((string) ($data['payment_method'] ?? 'creditcard'));
+        $sourceType = match ($method) {
+            'applepay', 'apple_pay' => 'applepay',
+            'stcpay', 'stc_pay' => 'stcpay',
+            'mada' => 'mada',
+            default => 'creditcard',
+        };
         $res = HttpClient::postJson($this->base . '/payments', [
             'amount' => (int) round($data['amount'] * 100),
             'currency' => $data['currency'],
             'description' => $data['description'] ?? 'Order ' . $data['order_id'],
             'callback_url' => $data['callback_url'] ?? $data['return_url'] ?? '',
             'source' => [
-                'type' => 'creditcard',
+                'type' => $sourceType,
                 'name' => $data['customer']['name'] ?? 'Customer',
             ],
             'metadata' => ['order_id' => $data['order_id']],

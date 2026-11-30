@@ -1,12 +1,15 @@
 <?php
 // اختبارات رؤية باي — PHP (من غير PHPUnit، تشغيل مباشر)
 // شغّل: php tests/run-tests.php
-// يجب أن تطبع: 16/16 ناجحة
+// يجب أن تطبع: 25/25 ناجحة
 require __DIR__ . '/../src/Core.php';
 require __DIR__ . '/../src/HttpClient.php';
 require __DIR__ . '/../src/Gateways/PaymobGateway.php';
 require __DIR__ . '/../src/Gateways/FawryGateway.php';
 require __DIR__ . '/../src/Gateways/MoyasarGateway.php';
+require __DIR__ . '/../src/Gateways/HyperpayGateway.php';
+require __DIR__ . '/../src/Gateways/TapGateway.php';
+require __DIR__ . '/../src/Gateways/PaytabsGateway.php';
 require __DIR__ . '/../src/RoeiaPay.php';
 
 use RoeiaPay\RoeiaPay;
@@ -26,9 +29,9 @@ function expectThrow(string $name, callable $fn): void
     catch (RoeiaPayException $e) { check($name, true); }
 }
 
-foreach (['paymob', 'fawry', 'moyasar'] as $gw) {
+foreach (['paymob', 'fawry', 'moyasar', 'hyperpay', 'tap', 'paytabs'] as $gw) {
     $pay = new RoeiaPay(['gateway' => $gw, 'mode' => 'sandbox', 'mock' => true]);
-    $p = $pay->create(100.00, $gw === 'moyasar' ? 'SAR' : 'EGP', ['order_id' => 'ORD-TEST-' . $gw]);
+    $p = $pay->create(100.00, in_array($gw, ['moyasar', 'hyperpay', 'tap', 'paytabs'], true) ? 'SAR' : 'EGP', ['order_id' => 'ORD-TEST-' . $gw]);
     check("$gw: إنشاء دفعة pending", $p->isPending() && $p->redirectUrl !== null && $p->gateway === $gw);
     check("$gw: التحقق يرجع paid في Mock", $pay->verify($p->id)->isPaid());
     check("$gw: الاسترداد يرجع refunded", $pay->refund($p->id, 50)->status === 'refunded');

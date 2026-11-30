@@ -1,5 +1,13 @@
 # سجل التغييرات — Changelog
 
+## v1.1.0 — 2026-11-30
+
+- بوابات جديدة: HyperPay (السعودية والخليج)، Tap، PayTabs — بنفس الواجهة الموحدة في PHP و Node.
+- Apple Pay / STC Pay / mada عبر Moyasar و HyperPay بخيار `payment_method`.
+- أدلة إعداد جديدة: `docs/hyperpay.md` و `docs/tap.md` و `docs/paytabs.md`.
+- الاختبارات: 25/25 ناجحة في PHP و 25/25 في Node.
+
+
 ## v1.0.0 — 2026-11-30
 
 - الإصدار الأول من رؤية باي.

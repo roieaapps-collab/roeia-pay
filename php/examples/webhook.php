@@ -6,6 +6,9 @@ require __DIR__ . '/../src/HttpClient.php';
 require __DIR__ . '/../src/Gateways/PaymobGateway.php';
 require __DIR__ . '/../src/Gateways/FawryGateway.php';
 require __DIR__ . '/../src/Gateways/MoyasarGateway.php';
+require __DIR__ . '/../src/Gateways/HyperpayGateway.php';
+require __DIR__ . '/../src/Gateways/TapGateway.php';
+require __DIR__ . '/../src/Gateways/PaytabsGateway.php';
 require __DIR__ . '/../src/RoeiaPay.php';
 
 use RoeiaPay\RoeiaPay;

@@ -4,14 +4,17 @@ declare(strict_types=1);
 namespace RoeiaPay;
 
 use RoeiaPay\Gateways\FawryGateway;
+use RoeiaPay\Gateways\HyperpayGateway;
 use RoeiaPay\Gateways\MoyasarGateway;
 use RoeiaPay\Gateways\PaymobGateway;
+use RoeiaPay\Gateways\PaytabsGateway;
+use RoeiaPay\Gateways\TapGateway;
 
 /**
  * رؤية باي — واجهة دفع موحدة.
  *
  * $pay = new RoeiaPay([
- *   'gateway' => 'paymob',          // paymob | fawry | moyasar
+ *   'gateway' => 'paymob',          // paymob | fawry | moyasar | hyperpay | tap | paytabs
  *   'mode'    => 'sandbox',         // sandbox | live
  *   'mock'    => true,              // true = محاكاة من غير مفاتيح حقيقية
  *   'paymob'  => ['api_key' => '...', 'integration_id' => 123, 'iframe_id' => 456],
@@ -46,7 +49,10 @@ class RoeiaPay
             'paymob' => new PaymobGateway($gatewayConfig, $this->mock),
             'fawry' => new FawryGateway($gatewayConfig, $this->mock),
             'moyasar' => new MoyasarGateway($gatewayConfig, $this->mock),
-            default => throw new RoeiaPayException("بوابة غير مدعومة: $gatewayName — المدعوم: paymob, fawry, moyasar"),
+            'hyperpay' => new HyperpayGateway($gatewayConfig, $this->mock, $this->mode),
+            'tap' => new TapGateway($gatewayConfig, $this->mock),
+            'paytabs' => new PaytabsGateway($gatewayConfig, $this->mock),
+            default => throw new RoeiaPayException("بوابة غير مدعومة: $gatewayName — المدعوم: paymob, fawry, moyasar, hyperpay, tap, paytabs"),
         };
     }
 
@@ -69,6 +75,9 @@ class RoeiaPay
             'paymob' => new PaymobGateway($gatewayConfig, $this->mock),
             'fawry' => new FawryGateway($gatewayConfig, $this->mock),
             'moyasar' => new MoyasarGateway($gatewayConfig, $this->mock),
+            'hyperpay' => new HyperpayGateway($gatewayConfig, $this->mock, $this->mode),
+            'tap' => new TapGateway($gatewayConfig, $this->mock),
+            'paytabs' => new PaytabsGateway($gatewayConfig, $this->mock),
             default => throw new RoeiaPayException("بوابة غير مدعومة: $name"),
         };
         return $this;

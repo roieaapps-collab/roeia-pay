@@ -1,6 +1,6 @@
 // اختبارات رؤية باي — Node.js
 // شغّل: node tests/test.js  أو  npm test
-// يجب أن تطبع: 16/16 ناجحة
+// يجب أن تطبع: 25/25 ناجحة
 const { RoeiaPay, RoeiaPayError } = require('../src/index.js');
 
 let passed = 0;
@@ -15,9 +15,9 @@ async function expectThrow(name, fn) {
 }
 
 (async () => {
-  for (const gw of ['paymob', 'fawry', 'moyasar']) {
+  for (const gw of ['paymob', 'fawry', 'moyasar', 'hyperpay', 'tap', 'paytabs']) {
     const pay = new RoeiaPay({ gateway: gw, mode: 'sandbox', mock: true });
-    const p = await pay.create(100, gw === 'moyasar' ? 'SAR' : 'EGP', { order_id: 'ORD-TEST-' + gw });
+    const p = await pay.create(100, ['moyasar', 'hyperpay', 'tap', 'paytabs'].includes(gw) ? 'SAR' : 'EGP', { order_id: 'ORD-TEST-' + gw });
     check(`${gw}: إنشاء دفعة pending`, p.isPending() && p.redirectUrl !== null && p.gateway === gw);
     check(`${gw}: التحقق يرجع paid في Mock`, (await pay.verify(p.id)).isPaid());
     check(`${gw}: الاسترداد يرجع refunded`, (await pay.refund(p.id, 50)).status === 'refunded');
