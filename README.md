@@ -4,13 +4,13 @@
 
 **واجهة دفع موحدة بالعربي. سطر واحد يبدّل البوابة، من غير ما تعيد كتابة الكود.**
 
-[![Version](https://img.shields.io/badge/version-1.6.0-green)](https://github.com/roieaapps-collab/roeia-pay/releases)
+[![Version](https://img.shields.io/badge/version-1.7.0-green)](https://github.com/roieaapps-collab/roeia-pay/releases)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4)](https://www.php.net/)
 [![Node](https://img.shields.io/badge/Node.js-18%2B-339933)](https://nodejs.org/)
 [![Tests](https://img.shields.io/badge/tests-25%2F25%20PHP%20•%2025%2F25%20Node-brightgreen)](#الاختبارات)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-> **Paymob • Fawry • Moyasar • HyperPay • Tap • PayTabs** + الفاتورة الإلكترونية المصرية + زد + واتساب — بواجهة واحدة، وتوثيق عربي كامل، وأمثلة جاهزة.
+> **9 بوابات دفع** + الفاتورة الإلكترونية المصرية + زد + سلة + واتساب + تقسيط + روابط دفع + اشتراكات — بواجهة واحدة في PHP و Node.js و Flutter و React Native، وتوثيق عربي كامل.
 
 </div>
 
@@ -169,6 +169,12 @@ roeia-pay/
 - Moyasar: المبلغ يُرسل بالهللة (SAR × 100) — المكتبة تحوّل تلقائياً.
 - Fawry: التوقيع SHA256 — المكتبة تحسبه تلقائياً.
 
+## ما الجديد في v1.7.0
+
+- **SDK للموبايل — Flutter:** حزمة `flutter/roeia_pay/` — نفس الواجهة الموحدة، 9 بوابات، Apple Pay / STC Pay / mada، واختبارات `flutter test`.
+- **SDK للموبايل — React Native:** حزمة `react-native/roeia-pay/` — نفس الواجهة مع TypeScript، **16/16 اختباراً ناجحاً** في وضع Mock.
+- تنبيه أمان: مفاتيح الـ Secret لا توضع في التطبيق — الدفعة تُنشأ من السيرفر.
+
 ## ما الجديد في v1.6.0
 
 - **لوحة تحكم حقيقية:** `dashboard/index.php` — مخزن مدفوعات (SQLite أو JSON)، إجماليات، مبيعات حسب البوابة، فلترة، تصدير CSV.
@@ -215,7 +221,7 @@ roeia-pay/
 
 ## خارطة الطريق
 
-- **v1.7:** SDK للموبايل (Flutter و React Native).
+- كل التطويرات المخططة لـ v1.1–v1.7 أصبحت مبنية: 9 بوابات، الفاتورة المصرية، زد وسلة، واتساب وإيميل، تقسيط، روابط دفع، اشتراكات، Laravel و WooCommerce، لوحة تحكم حقيقية، و SDK للموبايل.
 - **v1.2:** أداة تحويل Figma لكود RTL (مشروع شقيق ضمن Roeia Dev Tools)
 
 ## المساهمة
