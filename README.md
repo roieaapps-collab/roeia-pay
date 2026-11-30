@@ -4,13 +4,13 @@
 
 **واجهة دفع موحدة بالعربي. سطر واحد يبدّل البوابة، من غير ما تعيد كتابة الكود.**
 
-[![Version](https://img.shields.io/badge/version-1.1.0-green)](https://github.com/roieaapps-collab/roeia-pay/releases)
+[![Version](https://img.shields.io/badge/version-1.3.0-green)](https://github.com/roieaapps-collab/roeia-pay/releases)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4)](https://www.php.net/)
 [![Node](https://img.shields.io/badge/Node.js-18%2B-339933)](https://nodejs.org/)
 [![Tests](https://img.shields.io/badge/tests-25%2F25%20PHP%20•%2025%2F25%20Node-brightgreen)](#الاختبارات)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-> **Paymob • Fawry • Moyasar • HyperPay • Tap • PayTabs** — بواجهة واحدة، وتوثيق عربي كامل، وأمثلة جاهزة.
+> **Paymob • Fawry • Moyasar • HyperPay • Tap • PayTabs** + الفاتورة الإلكترونية المصرية + زد + واتساب — بواجهة واحدة، وتوثيق عربي كامل، وأمثلة جاهزة.
 
 </div>
 
@@ -144,6 +144,8 @@ roeia-pay/
 │   └── tests/test.js
 ├── demo/
 │   └── index.html                # صفحة عرض تجريبية تفاعلية
+├── php/src/Services/         # EtaInvoicing / ZidClient / WhatsAppNotifier
+├── node/src/services.js      # نفس الخدمات في Node
 └── docs/
     ├── getting-started.md
     ├── api-reference.md
@@ -154,7 +156,10 @@ roeia-pay/
     ├── moyasar.md
     ├── hyperpay.md
     ├── tap.md
-    └── paytabs.md
+    ├── paytabs.md
+    ├── e-invoicing.md
+    ├── zid.md
+    └── whatsapp.md
 ```
 
 ## ملاحظات مهمة
@@ -164,6 +169,22 @@ roeia-pay/
 - Moyasar: المبلغ يُرسل بالهللة (SAR × 100) — المكتبة تحوّل تلقائياً.
 - Fawry: التوقيع SHA256 — المكتبة تحسبه تلقائياً.
 
+## ما الجديد في v1.3.0
+
+- **اشتراكات متكررة:** إنشاء اشتراك شهري/سنوي وتحصيل دوراته وإلغاؤه — `SubscriptionManager` في PHP و Node.
+- **باكدج Laravel:** `laravel/` — ServiceProvider + Facade + ملف إعدادات جاهز، تثبيت بخطوة واحدة.
+- **بلجن WooCommerce:** `woocommerce/roeia-pay/` — بوابة دفع كاملة في ووكومرس مع استرداد.
+- **لوحة متابعة:** `demo/dashboard.html` — مبيعات واستردادات وتقارير حسب البوابة مع فلترة.
+- الاختبارات: 25/25 بوابات + 12/12 خدمات v1.2 + 8/8 اشتراكات، في PHP و Node.
+
+## ما الجديد في v1.2.0
+
+- **الفاتورة الإلكترونية المصرية (ETA):** بناء فاتورة والتحقق من حساباتها وإرسالها — `php/src/Services/EtaInvoicing.php`.
+- **زد (Zid):** بيانات المتجر والمنتجات وإنشاء طلب وتسجيل الدفع عليه.
+- **واتساب:** إشعار دفع جاهز وقوالب مخصصة عبر WhatsApp Business Cloud API.
+- مثال كامل: دفع → فاتورة → واتساب في `php/examples/full-flow.php`.
+- الاختبارات: 25/25 بوابات + 12/12 خدمات، في PHP و Node.
+
 ## ما الجديد في v1.1.0
 
 - بوابات جديدة: **HyperPay** و **Tap** و **PayTabs** — نفس الواجهة الموحدة.
@@ -172,7 +193,7 @@ roeia-pay/
 
 ## خارطة الطريق
 
-- **v1.2:** الفاتورة الإلكترونية المصرية • Zid • واتساب
+- كل ما كان مخططاً لـ v1.1–v1.3 أصبح مبنياً: بوابات HyperPay/Tap/PayTabs، الفاتورة المصرية، Zid، واتساب، Laravel، WooCommerce، الاشتراكات، واللوحة.
 - **v1.2:** أداة تحويل Figma لكود RTL (مشروع شقيق ضمن Roeia Dev Tools)
 
 ## المساهمة

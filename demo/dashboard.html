@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة رؤية باي — تتبع المدفوعات</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f8; color: #1a1a1a; }
+  header { background: #0f766e; color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; opacity: .85; font-size: 13px; }
+  main { max-width: 960px; margin: 0 auto; padding: 20px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .card b { display: block; font-size: 24px; margin-top: 6px; }
+  .card span { color: #666; font-size: 13px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  select, input { padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; font-family: inherit; }
+  table { width: 100%; background: #fff; border-collapse: collapse; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid #eee; font-size: 14px; }
+  th { background: #f0fdfa; color: #0f766e; }
+  .paid { color: #15803d; font-weight: bold; }
+  .pending { color: #b45309; font-weight: bold; }
+  .refunded { color: #6b7280; font-weight: bold; }
+  .failed { color: #b91c1c; font-weight: bold; }
+  .bars { display: flex; gap: 6px; align-items: flex-end; height: 120px; background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 20px; }
+  .bar { flex: 1; background: #0f766e; border-radius: 6px 6px 0 0; position: relative; min-height: 4px; }
+  .bar span { position: absolute; bottom: -18px; right: 0; left: 0; text-align: center; font-size: 11px; color: #666; }
+  .note { color: #666; font-size: 13px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>لوحة رؤية باي</h1>
+  <p>تتبع المدفوعات والاستردادات وتقارير المبيعات — بيانات تجريبية للعرض</p>
+</header>
+<main>
+  <div class="cards">
+    <div class="card"><span>إجمالي المبيعات</span><b id="totalSales">—</b></div>
+    <div class="card"><span>مدفوعات ناجحة</span><b id="paidCount">—</b></div>
+    <div class="card"><span>مبالغ مستردة</span><b id="totalRefunds">—</b></div>
+    <div class="card"><span>قيد الانتظار</span><b id="pendingCount">—</b></div>
+  </div>
+
+  <h3>المبيعات حسب البوابة</h3>
+  <div class="bars" id="bars"></div>
+
+  <div class="filters">
+    <select id="gatewayFilter">
+      <option value="">كل البوابات</option>
+      <option>paymob</option><option>fawry</option><option>moyasar</option>
+      <option>hyperpay</option><option>tap</option><option>paytabs</option>
+    </select>
+    <select id="statusFilter">
+      <option value="">كل الحالات</option>
+      <option value="paid">مدفوع</option><option value="pending">قيد الانتظار</option>
+      <option value="refunded">مسترد</option><option value="failed">فاشل</option>
+    </select>
+    <input id="search" type="search" placeholder="ابحث برقم الطلب...">
+  </div>
+
+  <table>
+    <thead><tr><th>رقم الدفع</th><th>الطلب</th><th>البوابة</th><th>المبلغ</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="note">هذه لوحة عرض تجريبية ببيانات وهمية. في مشروعك الحقيقي، اربطها بقاعدة بياناتك: سجّل كل دفعة من نتيجة <code>$pay-&gt;create()</code> و <code>$pay-&gt;verify()</code> ثم اعرضها هنا.</p>
+</main>
+<script>
+const payments = [
+  { id: 'paymob_101', order: 'ORD-1001', gateway: 'paymob', amount: 250, currency: 'EGP', status: 'paid', date: '2026-11-30' },
+  { id: 'fawry_102', order: 'ORD-1002', gateway: 'fawry', amount: 180, currency: 'EGP', status: 'paid', date: '2026-11-30' },
+  { id: 'moyasar_103', order: 'ORD-1003', gateway: 'moyasar', amount: 99, currency: 'SAR', status: 'paid', date: '2026-11-29' },
+  { id: 'hyperpay_104', order: 'ORD-1004', gateway: 'hyperpay', amount: 349, currency: 'SAR', status: 'pending', date: '2026-11-29' },
+  { id: 'tap_105', order: 'ORD-1005', gateway: 'tap', amount: 120, currency: 'SAR', status: 'refunded', date: '2026-11-28' },
+  { id: 'paytabs_106', order: 'ORD-1006', gateway: 'paytabs', amount: 75, currency: 'SAR', status: 'paid', date: '2026-11-28' },
+  { id: 'paymob_107', order: 'ORD-1007', gateway: 'paymob', amount: 500, currency: 'EGP', status: 'failed', date: '2026-11-27' },
+  { id: 'moyasar_108', order: 'ORD-1008', gateway: 'moyasar', amount: 199, currency: 'SAR', status: 'paid', date: '2026-11-27' },
+];
+const statusAr = { paid: 'مدفوع', pending: 'قيد الانتظار', refunded: 'مسترد', failed: 'فاشل' };
+
+function render() {
+  const gw = document.getElementById('gatewayFilter').value;
+  const st = document.getElementById('statusFilter').value;
+  const q = document.getElementById('search').value.trim();
+  const list = payments.filter(p => (!gw || p.gateway === gw) && (!st || p.status === st) && (!q || p.order.includes(q) || p.id.includes(q)));
+  document.getElementById('rows').innerHTML = list.map(p =>
+    `<tr><td>${p.id}</td><td>${p.order}</td><td>${p.gateway}</td><td>${p.amount} ${p.currency}</td><td class="${p.status}">${statusAr[p.status]}</td><td>${p.date}</td></tr>`
+  ).join('') || '<tr><td colspan="6">لا توجد نتائج مطابقة.</td></tr>';
+
+  const paid = payments.filter(p => p.status === 'paid');
+  const refunded = payments.filter(p => p.status === 'refunded');
+  document.getElementById('totalSales').textContent = paid.reduce((s, p) => s + p.amount, 0) + ' (مختلط العملات)';
+  document.getElementById('paidCount').textContent = paid.length;
+  document.getElementById('totalRefunds').textContent = refunded.reduce((s, p) => s + p.amount, 0);
+  document.getElementById('pendingCount').textContent = payments.filter(p => p.status === 'pending').length;
+
+  const byGw = {};
+  paid.forEach(p => { byGw[p.gateway] = (byGw[p.gateway] || 0) + p.amount; });
+  const max = Math.max(...Object.values(byGw), 1);
+  document.getElementById('bars').innerHTML = Object.entries(byGw).map(([g, v]) =>
+    `<div class="bar" style="height:${Math.round(v / max * 90)}px" title="${g}: ${v}"><span>${g}</span></div>`
+  ).join('');
+}
+document.getElementById('gatewayFilter').addEventListener('change', render);
+document.getElementById('statusFilter').addEventListener('change', render);
+document.getElementById('search').addEventListener('input', render);
+render();
+</script>
+</body>
+</html>
