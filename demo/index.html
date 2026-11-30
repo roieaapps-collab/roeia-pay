@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رؤية باي — عرض تجريبي</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { margin: 0; background: #0f172a; color: #f1f5f9; min-height: 100vh; display: flex; justify-content: center; padding: 32px 16px; }
+  .card { width: 100%; max-width: 560px; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 28px; }
+  h1 { margin: 0; font-size: 26px; } h1 span { color: #10b981; }
+  .sub { color: #94a3b8; margin: 6px 0 20px; font-size: 14px; }
+  .badge { display: inline-block; background: #065f46; color: #a7f3d0; padding: 3px 10px; border-radius: 20px; font-size: 12px; }
+  .gateways { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .gw { border: 2px solid #334155; border-radius: 12px; padding: 14px 8px; text-align: center; cursor: pointer; background: #0f172a; }
+  .gw.active { border-color: #10b981; background: #064e3b; }
+  .gw b { display: block; font-size: 15px; } .gw small { color: #94a3b8; }
+  label { display: block; font-size: 13px; color: #cbd5e1; margin: 12px 0 5px; }
+  input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f1f5f9; font-size: 15px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button { width: 100%; margin-top: 20px; padding: 13px; border: 0; border-radius: 10px; background: #10b981; color: #022c22; font-size: 16px; font-weight: bold; cursor: pointer; }
+  button:hover { background: #34d399; }
+  #result { display: none; margin-top: 20px; background: #0f172a; border: 1px solid #10b981; border-radius: 12px; padding: 16px; font-size: 14px; }
+  #result code { color: #6ee7b7; word-break: break-all; }
+  .status { color: #fbbf24; font-weight: bold; }
+  pre { background: #020617; border-radius: 10px; padding: 12px; overflow-x: auto; direction: ltr; text-align: left; font-size: 12px; color: #a5f3fc; margin-top: 18px; }
+  .note { margin-top: 14px; font-size: 12px; color: #94a3b8; text-align: center; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>رؤية باي <span>Roeia Pay</span></h1>
+  <p class="sub">واجهة دفع موحدة — Paymob • Fawry • Moyasar &nbsp;<span class="badge">v1.0.0 • Sandbox</span></p>
+  <div class="gateways">
+    <div class="gw active" data-gw="paymob" onclick="pick(this)"><b>Paymob</b><small>مصر • بطاقات</small></div>
+    <div class="gw" data-gw="fawry" onclick="pick(this)"><b>Fawry</b><small>مصر • منافذ</small></div>
+    <div class="gw" data-gw="moyasar" onclick="pick(this)"><b>Moyasar</b><small>السعودية • مدى</small></div>
+  </div>
+  <div class="row">
+    <div><label>المبلغ</label><input id="amount" type="number" value="250" min="1"></div>
+    <div><label>العملة</label><select id="currency"><option>EGP</option><option>SAR</option><option>USD</option></select></div>
+  </div>
+  <label>رقم الطلب</label>
+  <input id="order" value="ORD-1001">
+  <button onclick="createPay()">إنشاء دفعة تجريبية</button>
+  <div id="result"></div>
+  <pre>// PHP — نفس الكود لكل البوابات
+$pay = new RoeiaPay(['gateway' => 'paymob', 'mock' => true]);
+$payment = $pay->create(250, 'EGP', ['order_id' => 'ORD-1001']);
+// $payment->redirectUrl — وجّه العميل إليه</pre>
+  <p class="note">وضع تجريبي Mock — لا فلوس حقيقية تتحرك. بدّل البوابة بسطر واحد: useGateway('fawry')</p>
+</div>
+<script>
+  let gw = 'paymob';
+  function pick(el) { document.querySelectorAll('.gw').forEach(e => e.classList.remove('active')); el.classList.add('active'); gw = el.dataset.gw;
+    document.getElementById('currency').value = gw === 'moyasar' ? 'SAR' : 'EGP'; }
+  function createPay() {
+    const amount = document.getElementById('amount').value;
+    const cur = document.getElementById('currency').value;
+    const order = document.getElementById('order').value || 'ORD-1001';
+    const id = gw + '_mock_' + order.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+    const url = gw === 'paymob' ? 'https://accept.paymob.com/api/acceptance/iframes/000000?payment_token=mock_token'
+      : gw === 'fawry' ? 'https://atfawry.com/.../mock-checkout?ref=' + encodeURIComponent(order)
+      : 'https://api.moyasar.com/v1/payments/mock-checkout?order=' + encodeURIComponent(order);
+    const r = document.getElementById('result');
+    r.style.display = 'block';
+    r.innerHTML = '<b>تم إنشاء الدفعة ✅</b><br><br>رقم الدفع: <code>' + id + '</code><br>البوابة: <b>' + gw + '</b> &nbsp; المبلغ: <b>' + amount + ' ' + cur + '</b><br>الحالة: <span class="status">pending — بانتظار الدفع</span><br>رابط الدفع:<br><code>' + url + '</code>';
+  }
+</script>
+</body>
+</html>
