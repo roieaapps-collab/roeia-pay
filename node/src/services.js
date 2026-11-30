@@ -264,4 +264,49 @@ class InstallmentPlan {
 }
 
 
-module.exports = { EtaInvoicing, ZidClient, SallaClient, WhatsAppNotifier, SubscriptionManager, InstallmentPlan };
+class PaymentLinkManager {
+  constructor(baseUrl = 'https://your-store.com/pay') { this.baseUrl = baseUrl; this.links = new Map(); }
+  create(amount, currency, options = {}) {
+    if (!(amount > 0)) throw new RoeiaPayError('مبلغ رابط الدفع يجب أن يكون أكبر من صفر');
+    const cur = String(currency).toUpperCase();
+    if (!['EGP', 'SAR', 'USD', 'KWD', 'AED', 'QAR', 'BHD'].includes(cur)) throw new RoeiaPayError(`عملة غير مدعومة: ${cur}`);
+    const crypto = require('crypto');
+    const token = 'plink_' + crypto.randomBytes(12).toString('hex');
+    const expiresIn = Number(options.expires_in_hours ?? 24);
+    const link = {
+      token, url: this.baseUrl.replace(/\/$/, '') + '/' + token, amount, currency: cur,
+      order_id: options.order_id || null, description: options.description || null, gateway: options.gateway || null,
+      status: 'active', max_uses: Number(options.max_uses ?? 1), uses: 0,
+      created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      expires_at: new Date(Date.now() + expiresIn * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' '),
+      payment_id: null,
+    };
+    this.links.set(token, link);
+    return link;
+  }
+  resolve(token) {
+    const link = this.links.get(token);
+    if (!link) throw new RoeiaPayError('رابط دفع غير موجود');
+    if (link.status !== 'active') throw new RoeiaPayError('رابط الدفع غير نشط (حالة: ' + link.status + ')');
+    if (new Date(link.expires_at).getTime() < Date.now()) { link.status = 'expired'; throw new RoeiaPayError('رابط الدفع منتهي الصلاحية'); }
+    if (link.uses >= link.max_uses) throw new RoeiaPayError('رابط الدفع استُخدم بالكامل');
+    return link;
+  }
+  markUsed(token, paymentId) {
+    const link = this.resolve(token);
+    link.uses++;
+    link.payment_id = paymentId;
+    if (link.uses >= link.max_uses) link.status = 'used';
+    return link;
+  }
+  cancel(token) {
+    const link = this.links.get(token);
+    if (!link) throw new RoeiaPayError('رابط دفع غير موجود');
+    link.status = 'cancelled';
+    return link;
+  }
+  list(status = 'active') { return [...this.links.values()].filter((l) => l.status === status); }
+}
+
+
+module.exports = { EtaInvoicing, ZidClient, SallaClient, WhatsAppNotifier, SubscriptionManager, InstallmentPlan, PaymentLinkManager };

@@ -4,7 +4,7 @@
 
 **واجهة دفع موحدة بالعربي. سطر واحد يبدّل البوابة، من غير ما تعيد كتابة الكود.**
 
-[![Version](https://img.shields.io/badge/version-1.4.0-green)](https://github.com/roieaapps-collab/roeia-pay/releases)
+[![Version](https://img.shields.io/badge/version-1.5.0-green)](https://github.com/roieaapps-collab/roeia-pay/releases)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4)](https://www.php.net/)
 [![Node](https://img.shields.io/badge/Node.js-18%2B-339933)](https://nodejs.org/)
 [![Tests](https://img.shields.io/badge/tests-25%2F25%20PHP%20•%2025%2F25%20Node-brightgreen)](#الاختبارات)
@@ -169,6 +169,12 @@ roeia-pay/
 - Moyasar: المبلغ يُرسل بالهللة (SAR × 100) — المكتبة تحوّل تلقائياً.
 - Fawry: التوقيع SHA256 — المكتبة تحسبه تلقائياً.
 
+## ما الجديد في v1.5.0
+
+- **روابط دفع:** رابط جاهز يُرسل للعميل واتساب من غير كود — برمز عشوائي وتاريخ انتهاء وعدد استخدامات.
+- **صفحة دفع جاهزة:** `demo/checkout.html` — عربية، اختيار البوابة، نموذج بطاقة، وتأكيد نجاح.
+- اختبارات روابط الدفع: 8/8 ناجحة في PHP و 8/8 في Node.
+
 ## ما الجديد في v1.4.0
 
 - بوابات جديدة: **Stripe** و **MyFatoorah** و **Checkout.com** — الإجمالي 9 بوابات بنفس الواجهة.
@@ -201,7 +207,6 @@ roeia-pay/
 
 ## خارطة الطريق
 
-- **v1.5:** روابط دفع وصفحة دفع جاهزة مستضافة.
 - **v1.6:** لوحة تحكم حقيقية بقاعدة بيانات + إيميل وفواتير PDF + إعادة Webhook.
 - **v1.7:** SDK للموبايل (Flutter و React Native).
 - **v1.2:** أداة تحويل Figma لكود RTL (مشروع شقيق ضمن Roeia Dev Tools)

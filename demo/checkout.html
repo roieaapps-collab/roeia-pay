@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ادفع الآن — رؤية باي</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f8; color: #1a1a1a; }
+  .wrap { max-width: 460px; margin: 40px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,.1); }
+  h1 { font-size: 20px; margin: 0 0 4px; color: #0f766e; }
+  .sub { color: #666; font-size: 14px; margin: 0 0 20px; }
+  .summary { background: #f0fdfa; border-radius: 10px; padding: 14px; margin-bottom: 20px; font-size: 15px; }
+  .summary .row { display: flex; justify-content: space-between; padding: 4px 0; }
+  .summary .total { border-top: 1px solid #ccfbf1; margin-top: 8px; padding-top: 10px; font-weight: bold; font-size: 18px; }
+  label { display: block; font-size: 13px; color: #555; margin: 12px 0 4px; }
+  input, select { width: 100%; padding: 11px 12px; border: 1px solid #ccc; border-radius: 9px; font-family: inherit; font-size: 15px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button { width: 100%; margin-top: 20px; padding: 14px; background: #0f766e; color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; font-family: inherit; }
+  button:disabled { background: #94a3b8; cursor: wait; }
+  .success { display: none; text-align: center; padding: 20px 0; }
+  .success .check { font-size: 52px; }
+  .success h2 { color: #15803d; }
+  .note { color: #888; font-size: 12px; text-align: center; margin-top: 14px; }
+  .error { color: #b91c1c; font-size: 13px; margin-top: 8px; display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div id="formView">
+      <h1>ادفع الآن</h1>
+      <p class="sub">دفع آمن عبر رؤية باي — صفحة دفع تجريبية</p>
+      <div class="summary">
+        <div class="row"><span>الطلب</span><b id="orderId">—</b></div>
+        <div class="row"><span>الوصف</span><span id="desc">—</span></div>
+        <div class="row total"><span>الإجمالي</span><b id="total">—</b></div>
+      </div>
+      <label>بوابة الدفع</label>
+      <select id="gateway">
+        <option value="paymob">Paymob (مصر)</option>
+        <option value="fawry">Fawry (مصر)</option>
+        <option value="moyasar">Moyasar (السعودية)</option>
+        <option value="hyperpay">HyperPay (السعودية والخليج)</option>
+        <option value="tap">Tap (الخليج)</option>
+        <option value="paytabs">PayTabs</option>
+        <option value="stripe">Stripe</option>
+        <option value="myfatoorah">MyFatoorah</option>
+        <option value="checkout">Checkout.com</option>
+      </select>
+      <label>الاسم على البطاقة</label>
+      <input id="name" type="text" placeholder="أحمد محمد" autocomplete="cc-name">
+      <label>رقم البطاقة</label>
+      <input id="card" type="text" inputmode="numeric" placeholder="4242 4242 4242 4242" maxlength="19" autocomplete="cc-number">
+      <div class="grid">
+        <div><label>تاريخ الانتهاء</label><input id="exp" type="text" placeholder="12/28" maxlength="5" autocomplete="cc-exp"></div>
+        <div><label>CVV</label><input id="cvv" type="text" inputmode="numeric" placeholder="123" maxlength="4" autocomplete="cc-csc"></div>
+      </div>
+      <div class="error" id="error"></div>
+      <button id="payBtn">ادفع الآن</button>
+      <p class="note">صفحة تجريبية: لا تُرسل أي بيانات بطاقة حقيقية، ولا يُخصم أي مبلغ. في مشروعك الحقيقي، تُرسل بيانات البطاقة للبوابة مباشرة عبر مكتبة رؤية باي.</p>
+    </div>
+    <div class="success" id="successView">
+      <div class="check">✓</div>
+      <h2>تم الدفع بنجاح</h2>
+      <p>رقم الدفع: <b id="paymentId">—</b></p>
+      <p>البوابة: <b id="paidGateway">—</b></p>
+      <p>المبلغ: <b id="paidAmount">—</b></p>
+    </div>
+  </div>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+const amount = Number(q.get('amount') || 250);
+const currency = (q.get('currency') || 'EGP').toUpperCase();
+document.getElementById('orderId').textContent = q.get('order') || 'ORD-1001';
+document.getElementById('desc').textContent = q.get('desc') || 'طلب متجر';
+document.getElementById('total').textContent = amount + ' ' + currency;
+if (q.get('gateway')) document.getElementById('gateway').value = q.get('gateway');
+
+document.getElementById('card').addEventListener('input', (e) => {
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 ');
+});
+document.getElementById('exp').addEventListener('input', (e) => {
+  let v = e.target.value.replace(/\D/g, '').slice(0, 4);
+  e.target.value = v.length > 2 ? v.slice(0, 2) + '/' + v.slice(2) : v;
+});
+document.getElementById('payBtn').addEventListener('click', () => {
+  const err = document.getElementById('error');
+  const card = document.getElementById('card').value.replace(/\s/g, '');
+  if (card.length < 15) { err.textContent = 'رقم البطاقة غير صحيح.'; err.style.display = 'block'; return; }
+  if (!document.getElementById('name').value.trim()) { err.textContent = 'اكتب الاسم على البطاقة.'; err.style.display = 'block'; return; }
+  err.style.display = 'none';
+  const btn = document.getElementById('payBtn');
+  btn.disabled = true; btn.textContent = 'جارٍ معالجة الدفع...';
+  setTimeout(() => {
+    const gw = document.getElementById('gateway').value;
+    document.getElementById('paymentId').textContent = gw + '_mock_' + Math.random().toString(16).slice(2, 10);
+    document.getElementById('paidGateway').textContent = gw;
+    document.getElementById('paidAmount').textContent = amount + ' ' + currency;
+    document.getElementById('formView').style.display = 'none';
+    document.getElementById('successView').style.display = 'block';
+  }, 1200);
+});
+</script>
+</body>
+</html>

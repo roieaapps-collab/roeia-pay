@@ -1,1 +1,1 @@
-{"description": "رؤية باي — واجهة دفع موحدة للبوابات العربية: Paymob و Fawry و Moyasar", "license": "MIT", "main": "src/index.js", "name": "roeia-pay", "scripts": {"example": "node examples/create-payment.js", "test": "node tests/test.js"}, "version": "1.4.0"}
+{"description": "رؤية باي — واجهة دفع موحدة للبوابات العربية: Paymob و Fawry و Moyasar", "license": "MIT", "main": "src/index.js", "name": "roeia-pay", "scripts": {"example": "node examples/create-payment.js", "test": "node tests/test.js"}, "version": "1.5.0"}
